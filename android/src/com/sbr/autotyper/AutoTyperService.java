@@ -119,7 +119,9 @@ public class AutoTyperService extends AccessibilityService {
             Bundle args = new Bundle();
             args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
             boolean result = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-            focused.recycle();
+            if (focused != root) {
+                focused.recycle();
+            }
             root.recycle();
             Log.d(TAG, "trySetText result: " + result);
             return result;
@@ -143,6 +145,7 @@ public class AutoTyperService extends AccessibilityService {
             if (child != null) {
                 AccessibilityNodeInfo result = findFocusedEditText(child);
                 if (result != null) {
+                    child.recycle();
                     return result;
                 }
                 child.recycle();

@@ -179,7 +179,42 @@ class SBRApp(App):
         Builder.load_string(KV)
         self.top = SBRTop()
         Clock.schedule_once(lambda dt: self.show_disclaimer(), 0.5)
+        if platform == 'android':
+            from android import activity
+            activity.bind(on_activity_result=self.on_activity_result)
         return self.top
+    
+    def on_activity_result(self, request_code, result_code, intent):
+        if request_code == 1234:
+            if result_code == -1 and intent is not None:
+                try:
+                    from jnius import autoclass
+                    Uri = autoclass('android.net.Uri')
+                    ContentResolver = autoclass('android.content.ContentResolver')
+                    BufferedReader = autoclass('java.io.BufferedReader')
+                    InputStreamReader = autoclass('java.io.InputStreamReader')
+                    
+                    uri = intent.getData()
+                    if uri:
+                        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+                        activity = PythonActivity.mActivity
+                        resolver = activity.getContentResolver()
+                        input_stream = resolver.openInputStream(uri)
+                        reader = BufferedReader(InputStreamReader(input_stream))
+                        
+                        lines = []
+                        line = reader.readLine()
+                        while line is not None:
+                            if line.strip():
+                                lines.append(line)
+                            line = reader.readLine()
+                        reader.close()
+                        
+                        self.top.lines = lines
+                        self.top.loaded_file = "Selected file"
+                        self.refresh_preview()
+                except Exception as e:
+                    self.show_error(f"Error reading file: {e}")
 
     def show_disclaimer(self):
         from kivy.uix.popup import Popup
@@ -250,7 +285,6 @@ class SBRApp(App):
 
     def toggle_gradient(self):
         from kivy.graphics import Color, Rectangle
-        from kivy.graphics import Gradient
         self.top.canvas.before.clear()
         with self.top.canvas.before:
             Color(0, 0, 0, 1)

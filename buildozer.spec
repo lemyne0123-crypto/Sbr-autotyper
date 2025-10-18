@@ -36,12 +36,6 @@ fullscreen = 0
 # icon.filename = %(source.dir)s/icon.png
 # presplash.filename = %(source.dir)s/presplash.png
 
-# Android manifest additions
-android.manifest.intent_filters = android/intent_filters.xml
-
-# Android services
-android.services = AutoTyperService:android/src/com/sbr/autotyper/AutoTyperService.java:sticky
-
 # Bootstrap
 p4a.bootstrap = sdl2
 
