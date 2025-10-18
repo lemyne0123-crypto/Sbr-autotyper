@@ -1,0 +1,128 @@
+package com.sbr.autotyper;
+
+import android.accessibilityservice.AccessibilityService;
+import android.view.accessibility.AccessibilityEvent;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.View;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+
+public class AutoTyperService extends AccessibilityService {
+    private BroadcastReceiver receiver;
+    private Handler handler = new Handler(Looper.getMainLooper());
+    private boolean running = false;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        IntentFilter filter = new IntentFilter();
+        filter.addAction("com.sbr.autotyper.ACTION_START");
+        filter.addAction("com.sbr.autotyper.ACTION_STOP");
+        receiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                String action = intent.getAction();
+                if ("com.sbr.autotyper.ACTION_START".equals(action)) {
+                    String payload = intent.getStringExtra("payload");
+                    int delay_ms = intent.getIntExtra("delay_ms", 0);
+                    boolean delay_enabled = intent.getBooleanExtra("delay_enabled", false);
+                    startTyping(payload, delay_enabled ? delay_ms : 0);
+                } else if ("com.sbr.autotyper.ACTION_STOP".equals(action)) {
+                    stopTyping();
+                }
+            }
+        };
+        registerReceiver(receiver, filter);
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() { }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        unregisterReceiver(receiver);
+    }
+
+    private void startTyping(String payload, int delay_ms) {
+        if (payload == null) return;
+        final String[] chunks = payload.split(\"\\u241E\"); // same separator
+        running = true;
+        new Thread(() -> {
+            for (int i=0; i<chunks.length && running; i++) {
+                String text = chunks[i];
+                // Attempt ACTION_SET_TEXT on focused node, else clipboard+paste
+                boolean success = trySetText(text);
+                if (!success) {
+                    pasteWithClipboard(text);
+                }
+                // Attempt to find and click send button (app-specific) else send Enter (best-effort)
+                performSendAction();
+                try {
+                    Thread.sleep(delay_ms);
+                } catch (InterruptedException e) { }
+            }
+        }).start();
+    }
+
+    private void stopTyping() {
+        running = false;
+    }
+
+    private boolean trySetText(String text) {
+        // Implementation: find focused node and use ACTION_SET_TEXT if possible
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        AccessibilityNodeInfo focused = findFocusedEditText(root);
+        if (focused != null) {
+            Bundle args = new Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        }
+        return false;
+    }
+
+    private AccessibilityNodeInfo findFocusedEditText(AccessibilityNodeInfo root) {
+        // rudimentary search
+        if (root == null) return null;
+        for (int i=0;i<root.getChildCount();i++) {
+            AccessibilityNodeInfo ch = root.getChild(i);
+            if (ch == null) continue;
+            if (ch.isFocused()) return ch;
+            AccessibilityNodeInfo r = findFocusedEditText(ch);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private void pasteWithClipboard(String text) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = ClipData.newPlainText(\"sbr\", text);
+        clipboard.setPrimaryClip(clip);
+        // perform paste action UI interaction (best-effort) — implementation omitted here
+    }
+
+    private void performSendAction() {
+        // Attempt to find a send button by text or content-desc and click it
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        List<AccessibilityNodeInfo> sendBtns = root.findAccessibilityNodeInfosByText(\"Send\");
+        for (AccessibilityNodeInfo b : sendBtns) {
+            if (b.isClickable()) {
+                b.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                return;
+            }
+        }
+        // fallback: try IME action / Enter key injection (may not work everywhere)
+    }
+}
