@@ -145,7 +145,9 @@ public class AutoTyperService extends AccessibilityService {
             if (child != null) {
                 AccessibilityNodeInfo result = findFocusedEditText(child);
                 if (result != null) {
-                    child.recycle();
+                    if (result != child) {
+                        child.recycle();
+                    }
                     return result;
                 }
                 child.recycle();
