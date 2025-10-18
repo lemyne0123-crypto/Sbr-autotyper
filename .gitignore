@@ -1,0 +1,45 @@
+# Buildozer files and folders
+.buildozer/
+bin/
+build/
+*.apk
+*.aab
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+
+# Kivy
+*.kv~
+.kivy/
+
+# Android
+local.properties
+*.iml
+.gradle/
+.idea/
+*.keystore
+*.jks
+
+# OS
+.DS_Store
+Thumbs.db
+*~
+
+# Logs
+*.log
+
+# Replit
+.replit
+replit.nix
+.config/
+.cache/
+.upm/
